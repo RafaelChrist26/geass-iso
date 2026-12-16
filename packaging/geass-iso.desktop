@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Geass-ISO
+Comment=Rekam partisi Windows ke ISO UEFI pemulihan
+Exec=Geass-ISO
+Icon=Geass-ISO
+Categories=System;Utility;
+Terminal=false

@@ -1,0 +1,49 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: Geass-ISO-linux-x86_64, exe: Geass-ISO }
+          - { os: windows-latest, name: Geass-ISO-windows-x86_64, exe: Geass-ISO.exe }
+          - { os: macos-latest, name: Geass-ISO-macos, exe: Geass-ISO }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+      - name: Unduh wimlib (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          curl -sLo w.zip https://wimlib.net/downloads/wimlib-1.14.4-windows-x86_64-bin.zip
+          mkdir tools && unzip -qo w.zip -d tools
+      - run: sh packaging/build.sh
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.exe }}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - run: |
+          cd artifacts
+          for d in */; do n=${d%/}; (cd "$n" && zip -r "../$n.zip" .); done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip
+          body: "Perekaman diuji di Linux. Backend Windows belum diuji di komputer Windows. macOS hanya antarmuka."

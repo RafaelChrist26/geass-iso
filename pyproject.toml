@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geass-iso"
+version = "0.1.0"
+description = "Rekam partisi Windows ke ISO UEFI pemulihan. Disk sumber hanya dibaca."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["PyQt5>=5.15,<6", "darkdetect>=0.8"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller"]
+
+[project.scripts]
+geass-iso = "geassiso.__main__:run"
+
+[tool.setuptools]
+packages = ["geassiso"]
+
+[tool.setuptools.package-data]
+geassiso = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

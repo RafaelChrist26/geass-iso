@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.egg-info/
+*.iso
+*.wim
+.geassiso-work/
+.pytest_cache/
