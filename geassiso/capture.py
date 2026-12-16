@@ -32,7 +32,8 @@ def capture_partition(src_path, out_wim, name, config_path, compress="LZX", on_p
            f"--compress={compress}", f"--config={config_path}"]
     if sys.platform == "win32":
         cmd.append("--snapshot")  # VSS: volume yang sedang dipakai direkam dari snapshot konsisten
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+                            creationflags=tools.NOWINDOW)
     tail = b""
     buf = b""
     seen = set()

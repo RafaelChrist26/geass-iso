@@ -1,10 +1,13 @@
 """Lokasi alat eksternal. Urutan: folder tools/ di samping aplikasi, PATH, lokasi bawaan Windows."""
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 WINDOWS = sys.platform == "win32"
+# Aplikasi Windows tanpa konsol: proses anak berkonsol (powershell, wimlib) tidak boleh membuka jendela hitam.
+NOWINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if WINDOWS else 0
 
 _WIN_DEFAULTS = {
     "oscdimg": [r"C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"],

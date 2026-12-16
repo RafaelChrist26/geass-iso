@@ -2,6 +2,8 @@
 import json
 import subprocess
 import sys
+
+from . import tools
 from dataclasses import dataclass, field
 
 GPT_KINDS = {
@@ -140,7 +142,7 @@ def parse_windows(raw):
 
 def _list_windows():
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS_LIST],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=120, creationflags=tools.NOWINDOW)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip() or "Get-Disk gagal")
     return parse_windows(r.stdout.strip() or "[]")

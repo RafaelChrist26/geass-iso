@@ -17,7 +17,7 @@ WINPESHL = "[LaunchApps]\r\nwpeinit.exe\r\ncmd.exe, /c X:\\geassiso\\restore.cmd
 
 
 def _run(cmd, **kw):
-    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    r = subprocess.run(cmd, capture_output=True, text=True, creationflags=tools.NOWINDOW, **kw)
     if r.returncode != 0:
         raise RuntimeError(f"{cmd[0]} gagal ({r.returncode}): {(r.stderr or r.stdout)[-600:]}")
     return r
@@ -42,7 +42,8 @@ def _extract_iso_windows(iso, dest):
     ps = ("$ErrorActionPreference='Stop';"
           f"$i=Mount-DiskImage -ImagePath '{iso}' -PassThru;"
           "try{($i|Get-Volume).DriveLetter}finally{}")
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True)
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True,
+                       creationflags=tools.NOWINDOW)
     letter = r.stdout.strip()
     if r.returncode != 0 or not letter:
         raise RuntimeError("Gagal memasang ISO Windows: " + (r.stderr or r.stdout).strip()[-300:])
@@ -50,7 +51,7 @@ def _extract_iso_windows(iso, dest):
         _copy_wanted(letter + ":\\", dest)
     finally:
         subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                        f"Dismount-DiskImage -ImagePath '{iso}'"], capture_output=True)
+                        f"Dismount-DiskImage -ImagePath '{iso}'"], capture_output=True, creationflags=tools.NOWINDOW)
 
 
 def resolve_template(template, workdir):

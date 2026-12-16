@@ -87,7 +87,7 @@ def run(iso, shot_path, timeout=150, ram_mb=4096, on_wait=None):
         cmd[1:1] = ["-enable-kvm"]
     elif os.name == "nt":
         cmd[1:1] = ["-accel", "tcg"]
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=tools.NOWINDOW)
     ok, t0 = False, time.time()
     try:
         s = socket.socket()
