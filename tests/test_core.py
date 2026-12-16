@@ -27,7 +27,7 @@ def test_disk_parse_kinds_and_mount():
 
 def test_select_items_blank_recovery_is_metadata_only():
     d = disks._disk_from_lsblk(LSBLK)
-    items = cli.select_items(d, {3})
+    items = cli.select_items(d, {3}, allow_mounted=True)
     by = {i["index"]: i for i in items}
     assert by[3]["wim"] == "p3.wim"
     assert by[4]["wim"] is None and by[1]["wim"] is None
@@ -36,13 +36,13 @@ def test_select_items_blank_recovery_is_metadata_only():
 def test_select_items_rejects_non_ntfs_data():
     d = disks._disk_from_lsblk(LSBLK)
     d.partitions[2].fs = "ext4"
-    with pytest.raises(SystemExit):
-        cli.select_items(d, {3})
+    with pytest.raises(SystemExit, match="NTFS"):
+        cli.select_items(d, {3}, allow_mounted=True)
 
 
 def test_plan_text_format():
     d = disks._disk_from_lsblk(LSBLK)
-    txt = isobuild.make_plan_text("LAB", "Test|Disk", d.size, cli.select_items(d, {3}))
+    txt = isobuild.make_plan_text("LAB", "Test|Disk", d.size, cli.select_items(d, {3}, allow_mounted=True))
     lines = txt.strip().split("\r\n")
     assert lines[0].startswith("IMG|LAB|") and "Test|Disk" not in lines[0].split("|", 3)[3:4]
     assert lines[3].split("|")[:3] == ["PART", "3", "data"] and lines[3].endswith("|p3.wim")
@@ -144,3 +144,30 @@ def test_windows_partition_without_letter_uses_volume_id():
     p = disks.parse_windows(raw)[0].partitions[0]
     assert p.kind == "recovery" and p.fs == "ntfs" and p.path == "\\\\?\\Volume{6e0b}\\"
     assert p.used == 1016070144 - 60567552
+
+
+def _probe_ready_roundtrip():
+    from geassiso import bootcheck
+    import tempfile, os
+    d = tempfile.mkdtemp()
+    img = os.path.join(d, "p.img")
+    bootcheck.probe_image(img)
+    return bootcheck, img
+
+
+def test_probe_image_starts_without_ready_marker():
+    """QA P1-02: uji boot hanya lulus bila skrip restore menulis READY.TXT. Gambar kosong tidak lulus."""
+    bootcheck, img = _probe_ready_roundtrip()
+    assert bootcheck.read_probe_ready(img) == ""
+    assert bootcheck.MARKER not in bootcheck.read_probe_ready(img)
+
+
+def test_restore_script_uses_real_partition_numbers_and_preflight():
+    """QA P0-02/P0-03: nomor partisi asli dari plan, bukan urutan daftar, dan pemeriksaan sebelum menulis."""
+    from pathlib import Path
+    s = (Path(__file__).resolve().parent.parent / "geassiso" / "assets" / "restore.cmd").read_text()
+    assert 'set "PN_!N!=%%b"' in s
+    assert "select partition %%i" not in s and "select partition %1" not in s
+    for needle in (":pre", "Get-WimInfo", "terlalu kecil", "berjenis", "Huruf drive kosong", "MEDIAOK"):
+        assert needle in s
+    assert s.index(":pre") < s.index("clean")  # semua pemeriksaan sebelum penghapusan

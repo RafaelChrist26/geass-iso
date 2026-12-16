@@ -45,12 +45,14 @@ def cmd_detect(args):
     print(json.dumps(found))
 
 
-def select_items(disk, wanted):
+def select_items(disk, wanted, allow_mounted=False):
     items = []
     for p in disk.partitions:
         locked = p.kind in disks.LOCKED_KINDS
         if p.kind == "other" or not (locked or p.index in wanted):
             continue
+        if p.kind == "data" and p.mounted and not allow_mounted:
+            sys.exit(f"Partisi {p.index} sedang terpasang. Lepaskan dulu agar capture konsisten (atau --allow-mounted).")
         has_data = p.kind in ("data", "recovery")
         if has_data and p.fs != "ntfs" and p.kind == "recovery":
             has_data = False  # Recovery kosong atau tak dikenal: dibuat ulang tanpa isi saat restore
@@ -67,16 +69,31 @@ def cmd_build(args):
     unknown = wanted - {p.index for p in disk.partitions}
     if unknown:
         sys.exit(f"Partisi tidak ada: {sorted(unknown)}")
-    items = select_items(disk, wanted)
+    items = select_items(disk, wanted, args.allow_mounted)
+    if not any(it["kind"] == "data" and it["wim"] for it in items):
+        sys.exit("Tidak ada partisi data yang dipilih. ISO tanpa data Windows tidak ada gunanya.")
     emit = _emitter(args.machine)
     emit("info", f"Sumber {disk.path} (hanya dibaca): {disk.model or '-'} {_gb(disk.size)}")
     for it in items:
         emit("info", f"  partisi {it['index']} {it['kind']:<8} {_gb(it['size_bytes']):>10} -> {it['wim'] or 'metadata'}")
+    out = Path(args.out)
+    if out.exists() and not args.overwrite:
+        sys.exit(f"{out} sudah ada. Pakai nama lain atau --overwrite.")
+    if Path(args.template).is_dir():
+        try:
+            isobuild.check_template(args.template)  # gagal cepat, sebelum capture yang lama
+        except RuntimeError as e:
+            sys.exit(str(e))
     if args.dry_run:
         return
-    work = Path(args.work or tempfile.mkdtemp(prefix="geassiso-"))
+    # Folder kerja milik proses ini saja. Isi folder --work yang sudah ada tidak pernah disentuh.
+    base = Path(args.work) if args.work else None
+    if base:
+        base.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="geassiso-", dir=base))
     wim_dir = work / "wims"
-    wim_dir.mkdir(parents=True, exist_ok=True)
+    wim_dir.mkdir()
+    partial = out.with_name(out.name + ".partial")  # ISO lama aman sampai ISO baru lengkap
     ok = False
     try:
         for it in items:
@@ -89,31 +106,34 @@ def cmd_build(args):
                 if pct != last[0]:
                     emit("pct", str(pct))
                 last[0] = pct
-            capture.capture_partition(it["path"], str(wim_dir / it["wim"]), it["label"] or f"p{it['index']}",
+            wim = str(wim_dir / it["wim"])
+            capture.capture_partition(it["path"], wim, it["label"] or f"p{it['index']}",
                                       str(work / "excl.conf"), compress=args.compress, on_progress=prog,
                                       on_phase=lambda t: emit("info", t))
+            emit("info", f"Memverifikasi {it['wim']} ...")
+            capture.verify_wim(wim)
         emit("stage", "iso")
-        out = isobuild.build_iso(args.template, work, args.name, disk.model, disk.size, items,
-                                 wim_dir, args.out)
+        isobuild.build_iso(args.template, work, args.name, disk.model, disk.size, items, wim_dir, partial)
         if args.sha256:
             emit("stage", "sha256")
             h = hashlib.sha256()
-            with open(out, "rb") as f:
+            with open(partial, "rb") as f:
                 for blk in iter(lambda: f.read(8 << 20), b""):
                     h.update(blk)
             emit("sha", h.hexdigest())
+            Path(str(out) + ".sha256").write_text(f"{h.hexdigest()} *{out.name}\n")
+        os.replace(partial, out)
         ok = True
     finally:
         if not ok:
-            Path(args.out).unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)
         if not args.keep_work:
-            for sub in ("wims", "tree", "template"):
-                shutil.rmtree(work / sub, ignore_errors=True)
-            (work / "excl.conf").unlink(missing_ok=True)
-            try:
-                work.rmdir()
-            except OSError:
-                pass
+            shutil.rmtree(work, ignore_errors=True)
+            if base:
+                try:
+                    base.rmdir()  # hanya bila kosong
+                except OSError:
+                    pass
     if args.owner is not None:
         os.chown(out, args.owner, -1)
     emit("done", str(out))
@@ -146,6 +166,8 @@ def main(argv=None):
     b.add_argument("--machine", action="store_true", help="keluaran @kind untuk GUI")
     b.add_argument("--sha256", action="store_true")
     b.add_argument("--keep-work", action="store_true")
+    b.add_argument("--overwrite", action="store_true", help="timpa ISO keluaran yang sudah ada")
+    b.add_argument("--allow-mounted", action="store_true", help="izinkan partisi sumber yang sedang terpasang")
     b.add_argument("--owner", type=int, help="uid pemilik berkas ISO")
     b.set_defaults(fn=cmd_build)
     args = ap.parse_args(argv)

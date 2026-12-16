@@ -64,3 +64,11 @@ def capture_partition(src_path, out_wim, name, config_path, compress="LZX", on_p
     if rc != 0:
         raise CaptureError(f"wimlib-imagex gagal ({rc}) pada {src_path}:\n"
                            + tail.decode(errors="replace")[-600:])
+
+
+def verify_wim(wim):
+    """wimlib-imagex verify: baca seluruh WIM dan cocokkan hash. Cegah image rusak masuk ISO."""
+    exe = tools.wimlib()
+    r = subprocess.run([exe, "verify", wim], capture_output=True, text=True, creationflags=tools.NOWINDOW)
+    if r.returncode != 0:
+        raise CaptureError(f"Verifikasi {wim} gagal:\n" + (r.stdout + r.stderr)[-500:])

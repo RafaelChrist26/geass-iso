@@ -585,7 +585,7 @@ class Window(QWidget):
                 l.setSpacing(8)
                 l.setContentsMargins(24, 12, 24, 8)
             add(l, self.grid(['Tahap', 'Progres', 'Status', 'Sisa waktu'], rows, [166, -1, 120, 88], 3, [self.si], 28 if err else 33), label('Log proses', b=True), (log, 1))
-            self.actions = [btn('Kembali ke opsi', lambda: self.showpage(2)), btn('Coba lagi', self.start, 'refresh', 'primary')] if err else [btn('Batal', lambda: self.showpage(8))]
+            self.actions = [btn('Simpan log', self.savelog, 'copy'), btn('Kembali ke opsi', lambda: self.showpage(2)), btn('Coba lagi', self.start, 'refresh', 'primary')] if err else [btn('Batal', lambda: self.showpage(8))]
             if self.stages:
                 self.total.setText(f'Tahap {self.si + 1} dari {len(self.stages)}   ·   ' + self.stages[min(self.si, len(self.stages) - 1)][1])
         if p in (5, 10):
@@ -614,7 +614,7 @@ class Window(QWidget):
                 label('SHA-256', b=True), sha, line(),
                 row(thumb, (row(label('Uji boot UEFI di QEMU', n=15, b=True), label(state, col, 14, True), label(note, muted, 12), label('OVMF   ·   x86_64   ·   RAM 4 GB', muted, 12), v=True), 1), g=20),
                 notice('Jangan gunakan ISO ini sebelum uji boot lulus.', True) if fail else None, 1)
-            self.actions = [btn('Buat ISO baru', lambda: self.showpage(0)), btn('Uji ulang', self.retest, 'refresh', 'primary') if fail else btn('Tulis ke USB', lambda: self.tell('Tulis ISO ini ke USB dengan Rufus (skema GPT, UEFI, format NTFS) atau Ventoy. ISO ini tidak bisa ditulis dengan dd.'), 'usb', 'primary')]
+            self.actions = [btn('Simpan log', self.savelog, 'copy'), btn('Buat ISO baru', lambda: self.showpage(0)), btn('Uji ulang', self.retest, 'refresh', 'primary') if fail else btn('Tulis ke USB', lambda: self.tell('Tulis ISO ini ke USB dengan Rufus (skema GPT, UEFI, format NTFS) atau Ventoy. ISO ini tidak bisa ditulis dengan dd.'), 'usb', 'primary')]
             self.total.setText(sz(os.path.getsize(self.donepath)) + '   ·   ' + codec if os.path.exists(self.donepath) else codec)
 
     def winver_card(self):
@@ -694,6 +694,15 @@ class Window(QWidget):
         self.disk = i
         self.reset_sel()
         self.showpage(0)
+
+    def savelog(self):
+        """Simpan log proses ke berkas teks untuk laporan masalah."""
+        path, _ = QFileDialog.getSaveFileName(self, 'Simpan log', str(Path(self.opts[0]) / 'geass-iso-log.txt'), 'Teks (*.txt)', options=QFileDialog.DontUseNativeDialog)
+        if path:
+            head = f'Geass-ISO {__version__}\nSistem: {sys.platform}\nISO: {self.donepath or self.outpath()}\nSHA-256: {self.sha or "-"}\n'
+            if self.err:
+                head += 'Galat: ' + self.err + '\n'
+            Path(path).write_text(head + '\n' + '\n'.join(self.logs) + '\n', encoding='utf-8')
 
     def rescan(self):
         if self.running:

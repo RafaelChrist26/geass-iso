@@ -16,6 +16,15 @@ Backend Windows sudah ditulis tetapi belum pernah dijalankan di komputer Windows
 
 Yang belum tersedia di semua sistem: pemisahan ISO otomatis, penyisipan driver NVMe/RAID ke WinPE, dan penulisan ke USB (gunakan Rufus atau Ventoy).
 
+## Pengaman
+
+- ISO ditulis ke `nama.iso.partial` lalu diganti nama setelah lengkap. ISO lama tidak pernah dihapus oleh build yang gagal, dan ISO yang sudah ada tidak ditimpa tanpa `--overwrite`.
+- Folder kerja dibuat unik di dalam `--work`. Isi `--work` yang sudah ada tidak disentuh.
+- Setiap WIM diverifikasi (`wimlib-imagex verify`) sebelum masuk ISO. SHA-256 ISO ditulis ke `nama.iso.sha256`.
+- Build ditolak bila tidak ada partisi data, atau bila partisi sumber sedang terpasang (Linux).
+- Menu restore memeriksa semuanya sebelum menghapus apa pun: media pemulihan teridentifikasi, WIM ada dan terbaca, disk target cukup besar, huruf drive cukup. Pada mode "Tidak" (pertahankan GPT) nomor, jenis, dan ukuran partisi target dicocokkan dengan nomor asli di image.
+- Uji boot lulus hanya bila skrip restore menulis `READY.TXT` ke disk uji QEMU. Bukan lagi heuristik warna layar.
+
 ## Batasan
 
 - Disk sumber harus GPT dan UEFI. Partisi data harus NTFS.
@@ -85,4 +94,4 @@ Hasil ada di `dist/`. Workflow GitHub Actions di `.github/workflows/` membangun 
 
     python3 -m pytest
 
-Uji otomatis mencakup pembaca disk, pemilihan partisi, rencana pemulihan, dan pembaca registri. Alur perekaman penuh dan uji boot QEMU memerlukan media Windows dan dijalankan manual.
+Uji otomatis mencakup pembaca disk, pemilihan partisi, rencana pemulihan, pembaca registri, pengaman build, dan GUI di tiga tema. Alur perekaman penuh dan uji boot QEMU memerlukan media Windows dan dijalankan manual.
