@@ -23,10 +23,14 @@ jobs:
       - run: python -m pytest -q
       - name: Unduh wimlib (Windows)
         if: runner.os == 'Windows'
-        shell: bash
+        shell: pwsh
         run: |
-          curl -sLo w.zip https://wimlib.net/downloads/wimlib-1.14.4-windows-x86_64-bin.zip
-          mkdir tools && unzip -qo w.zip -d tools
+          Invoke-WebRequest https://wimlib.net/downloads/wimlib-1.14.4-windows-x86_64-bin.zip -OutFile w.zip
+          Expand-Archive w.zip -DestinationPath wl
+          $exe = Get-ChildItem wl -Recurse -Filter wimlib-imagex.exe | Select-Object -First 1
+          New-Item -ItemType Directory tools | Out-Null
+          Copy-Item (Join-Path $exe.DirectoryName '*') tools -Recurse
+          Get-ChildItem tools | Select-Object Name
       - run: sh packaging/build.sh
         shell: bash
       - uses: actions/upload-artifact@v4
