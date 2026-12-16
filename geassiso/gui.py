@@ -317,15 +317,21 @@ class Window(QWidget):
             self.dialog.close()
             self.dialog.deleteLater()
             self.dialog = None
+        prev = getattr(self, 'page', None)
         self.page = p
         dark = self.theme == 2 or (not self.theme and self.isdark)
         ink, muted, edge, bg, base, rail, blue, soft, amber, gold, barbg = ('#edf0f6', '#adb7c6', '#414852', '#21252c', '#292e36', '#272c34', '#87b8ff', '#253e5f', '#40341f', '#ffcf79', '#515d6e') if dark else ('#172232', '#566476', '#d4dae2', '#ffffff', '#f4f6f8', '#f1f4f8', '#125fc6', '#e5f0ff', '#fff4da', '#805000', '#c4cfde')
         if self.base.count():
             old = self.base.takeAt(0).widget()
+            if getattr(self, '_anim', None) is not None:
+                self._anim.stop()  # hentikan transisi sebelum widgetnya dibuang
+                self._anim = None
+            old.setGraphicsEffect(None)
             old.hide()
             old.deleteLater()
         self.root = frame(bg)
         self.base.addWidget(self.root)
+        self._fade_in(prev != p)
         outer = layout(self.root, True, 0, 0)
         self.setStyleSheet(f"""
         QWidget{{font:13px '{face}';color:{ink}}}
@@ -335,6 +341,8 @@ class Window(QWidget):
         QPushButton:disabled,QComboBox:disabled,QLineEdit:disabled{{color:{muted};background:{rail};border-color:{edge}}}
         QPushButton#primary:enabled{{color:white;background:#1866cd;border-color:#1259b8;font-weight:bold}}
         QPushButton#primary:hover{{background:#1059b6}} QPushButton#danger{{color:white;background:#b72328;border-color:#a22025}}
+        QPushButton:pressed{{background:{soft};border-color:{blue}}} QPushButton#primary:pressed{{background:#0c4a96}} QPushButton#danger:pressed{{background:#8f1b1f}}
+        QPushButton:hover:!pressed{{background:{soft}}} QPushButton#primary:hover:!pressed{{background:#1059b6}} QPushButton#danger:hover:!pressed{{background:#a22025}}
         QLineEdit,QComboBox,QAbstractItemView{{background:{bg};selection-background-color:#1866cd;selection-color:white}}
         QProgressBar{{border:none;background:{edge};border-radius:3px}} QProgressBar::chunk{{background:{blue};border-radius:3px}}
         QCheckBox::indicator,QRadioButton::indicator{{width:16px;height:16px}}
@@ -343,12 +351,13 @@ class Window(QWidget):
         menu = QMenuBar()
         menu.setNativeMenuBar(False)
         file = menu.addMenu('&Berkas')
-        file.addAction('Pindai ulang', self.rescan)
-        file.addAction('Keluar', self.close)
+        # Aksi menu dijalankan setelah menu tertutup. Membangun ulang UI di dalam slot menu menghancurkan menu yang sedang aktif.
+        file.addAction('Pindai ulang', lambda: QTimer.singleShot(0, self.rescan))
+        file.addAction('Keluar', lambda: QTimer.singleShot(0, self.close))
         views = menu.addMenu('&Tampilan')
         themes = views.addMenu('Tema')
         for i, t in enumerate(['Ikuti sistem', 'Terang', 'Gelap']):
-            a = themes.addAction(t, lambda _, i=i: self.settheme(i))
+            a = themes.addAction(t, lambda _, i=i: QTimer.singleShot(0, lambda: self.settheme(i)))
             a.setCheckable(True)
             a.setChecked(self.theme == i)
         menu.addMenu('&Bantuan').addAction('Tentang Geass-ISO', lambda: self.tell(f'Geass-ISO {__version__}\nMerekam partisi Windows ke ISO UEFI pemulihan. Disk sumber hanya dibaca.'))
@@ -391,6 +400,29 @@ class Window(QWidget):
         add(outer, (row(sidebar, fix(frame(edge), 1), (right, 1), g=0), 1), line(), fix(row(self.status, 1, self.total, m=(14, 0, 16, 0), bg=base), y=30))
         if p in (8, 9):
             self.prompt(p)
+
+    def _fade_in(self, animate):
+        """Transisi halus saat pindah halaman. Tidak dijalankan pada penyegaran (progres, tema)."""
+        if not animate or not self.isVisible():
+            return
+        fx = QGraphicsOpacityEffect(self.root)
+        fx.setOpacity(0.0)
+        self.root.setGraphicsEffect(fx)
+        anim = QPropertyAnimation(fx, b'opacity', self.root)
+        anim.setDuration(180)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.OutCubic)
+        root = self.root
+        def done():
+            try:
+                root.setGraphicsEffect(None)
+            except RuntimeError:  # widget sudah dibuang
+                pass
+            self._anim = None
+        anim.finished.connect(done)
+        self._anim = anim
+        anim.start()
 
     def settheme(self, i):
         self.theme = i
