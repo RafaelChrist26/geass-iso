@@ -22,7 +22,11 @@ def window(tmp_path, monkeypatch):
     w = gui.Window()
     w.show()
     yield gui, w
+    w.timer.stop()
+    w.rt.stop()
     w.close()
+    w.deleteLater()
+    gui.app.processEvents()
 
 
 @pytest.mark.parametrize("theme", [0, 1, 2])
