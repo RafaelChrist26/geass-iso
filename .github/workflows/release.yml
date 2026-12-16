@@ -60,4 +60,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*.zip
-          body: "Perekaman diuji di Linux. Backend Windows belum diuji di komputer Windows. macOS hanya antarmuka."
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: "Build uji untuk QA. Perekaman penuh diuji di Linux. Backend Windows diuji sebagian (daftar disk, snapshot VSS, wimlib, oscdimg). Perekaman penuh dan restore di Windows belum diuji. macOS hanya antarmuka. Berkas .exe tidak bertanda tangan digital, jadi SmartScreen akan memperingatkan."
