@@ -38,9 +38,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $expected = python -c "import geassiso; print(geassiso.__version__)"
           $p = Start-Process dist\Geass-ISO.exe -ArgumentList '--version' -Wait -PassThru -RedirectStandardOutput v.txt -RedirectStandardError e.txt
           Get-Content v.txt, e.txt
-          if ($p.ExitCode -ne 0 -or -not (Select-String -Path v.txt -Pattern '0\.1\.0' -Quiet)) { throw "--version gagal: kode $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path v.txt -Pattern $expected -SimpleMatch -Quiet)) { throw "--version gagal: kode $($p.ExitCode)" }
           $p = Start-Process dist\Geass-ISO.exe -ArgumentList 'disks' -Wait -PassThru -RedirectStandardOutput d.txt -RedirectStandardError e2.txt
           Get-Content d.txt, e2.txt
           if ($p.ExitCode -ne 0) { throw "disks gagal: kode $($p.ExitCode)" }
